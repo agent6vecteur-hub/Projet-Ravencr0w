@@ -1,0 +1,238 @@
+:root {
+    --hud-bg: rgba(15, 18, 26, 0.78);
+    --hud-border: rgba(82, 102, 134, 0.55);
+    --hud-cyan: #22d3ee;
+    --hud-green: #34d399;
+    --hud-magenta: #f43f5e;
+    --hud-amber: #fbbf24;
+    --hud-text: #eef2ff;
+    --hud-muted: #9aa7be;
+}
+
+.hud-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding-top: 18px;
+    padding-right: 22px;
+    padding-bottom: 18px;
+    padding-left: 22px;
+    justify-content: space-between;
+}
+
+.hud-top-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.hud-spacer {
+    width: 210px;
+}
+
+.hud-panel {
+    background-color: var(--hud-bg);
+    border-width: 1px;
+    border-color: var(--hud-border);
+    border-radius: 6px;
+    padding-top: 8px;
+    padding-right: 12px;
+    padding-bottom: 8px;
+    padding-left: 12px;
+}
+
+.hud-target-panel {
+    width: 340px;
+    align-items: stretch;
+}
+
+.hud-target-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.hud-target-name {
+    color: var(--hud-text);
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.hud-state-badge {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: var(--hud-amber);
+    padding-top: 2px;
+    padding-right: 6px;
+    padding-bottom: 2px;
+    padding-left: 6px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: var(--hud-amber);
+}
+
+.hud-ai-panel {
+    width: 210px;
+}
+
+.hud-label {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: var(--hud-cyan);
+    letter-spacing: 0.7px;
+    margin-bottom: 4px;
+}
+
+.hud-small-row {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 3px;
+}
+
+.hud-small-text {
+    font-size: 11px;
+    color: var(--hud-muted);
+}
+
+.hud-bar-track {
+    height: 12px;
+    background-color: rgba(8, 10, 15, 0.9);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
+.hud-bar-track--thin {
+    height: 6px;
+    margin-bottom: 5px;
+}
+
+.hud-bar-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 2px;
+}
+
+.hud-bar-fill--player {
+    background-color: var(--hud-green);
+}
+
+.hud-bar-fill--enemy {
+    background-color: var(--hud-magenta);
+}
+
+.hud-bar-fill--ai {
+    background-color: var(--hud-cyan);
+}
+
+.hud-bar-fill--warn {
+    background-color: var(--hud-amber);
+}
+
+.hud-bottom-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+.hud-player-panel {
+    width: 300px;
+}
+
+.hud-ally-panel {
+    width: 240px;
+    margin-bottom: 6px;
+    padding-top: 6px;
+    padding-right: 10px;
+    padding-bottom: 6px;
+    padding-left: 10px;
+}
+
+.hud-ally-label {
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: var(--hud-green);
+    letter-spacing: 0.6px;
+}
+
+.hud-bar-fill--ally {
+    background-color: #2dd4bf;
+}
+
+.hud-hp-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.hud-hp-value {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: var(--hud-text);
+}
+
+.hud-toast {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--hud-cyan);
+    margin-bottom: 6px;
+    letter-spacing: 0.8px;
+}
+
+.hud-controls {
+    font-size: 10px;
+    color: var(--hud-muted);
+    background-color: var(--hud-bg);
+    border-width: 1px;
+    border-color: var(--hud-border);
+    border-radius: 5px;
+    padding-top: 6px;
+    padding-right: 10px;
+    padding-bottom: 6px;
+    padding-left: 10px;
+}
+
+.hud-banner {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 40%;
+    align-items: center;
+    justify-content: center;
+}
+
+.hud-banner-card {
+    background-color: rgba(11, 13, 19, 0.92);
+    border-width: 2px;
+    border-color: var(--hud-cyan);
+    border-radius: 8px;
+    padding-top: 16px;
+    padding-right: 30px;
+    padding-bottom: 16px;
+    padding-left: 30px;
+    align-items: center;
+}
+
+.hud-banner-title {
+    font-size: 24px;
+    -unity-font-style: bold;
+    color: var(--hud-text);
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+}
+
+.hud-banner-sub {
+    font-size: 13px;
+    color: var(--hud-cyan);
+}
+
+.hud-hidden {
+    display: none;
+}

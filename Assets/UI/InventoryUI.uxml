@@ -1,0 +1,60 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="InventoryUI.uss" />
+    <ui:VisualElement name="InventoryBackdrop" class="inv-backdrop inv-hidden">
+        <ui:VisualElement name="InventoryModal" class="inv-modal">
+            <ui:VisualElement class="inv-header">
+                <ui:VisualElement>
+                    <ui:Label text="GLITCHBORN // INVENTORY" class="inv-title" />
+                    <ui:Label text="ARMOR  •  WEAPONS  •  CAPACITIES  •  STORAGE" class="inv-subtitle" />
+                </ui:VisualElement>
+                <ui:Button name="CloseButton" text="CLOSE [I / ESC]" class="inv-close-btn" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="inv-body">
+                <ui:VisualElement class="inv-col-left">
+                    <ui:VisualElement class="inv-section">
+                        <ui:VisualElement class="inv-section-header">
+                            <ui:Label text="ARMOR SLOTS" class="inv-section-title inv-section-title--armor" />
+                            <ui:Label name="ArmorCount" text="0 / 4" class="inv-section-count" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="ArmorGrid" class="inv-slot-grid" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="inv-section">
+                        <ui:VisualElement class="inv-section-header">
+                            <ui:Label text="WEAPON SLOTS" class="inv-section-title inv-section-title--weapon" />
+                            <ui:Label name="WeaponCount" text="0 / 3" class="inv-section-count" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="WeaponGrid" class="inv-slot-grid" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="inv-section">
+                        <ui:VisualElement class="inv-section-header">
+                            <ui:Label text="CAPACITY SLOTS" class="inv-section-title inv-section-title--capacity" />
+                            <ui:Label name="CapacityCount" text="0 / 4" class="inv-section-count" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="CapacityGrid" class="inv-slot-grid" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="inv-col-right">
+                    <ui:VisualElement class="inv-section">
+                        <ui:VisualElement class="inv-section-header">
+                            <ui:Label text="BACKPACK STORAGE" class="inv-section-title" />
+                            <ui:Label name="BackpackCount" text="0 / 12" class="inv-section-count" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="BackpackGrid" class="inv-slot-grid" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="inv-section">
+                        <ui:Label text="SLOT INSPECTOR" class="inv-section-title" />
+                        <ui:Label name="DetailsTitle" text="SELECT A SLOT" class="inv-details-title" />
+                        <ui:Label name="DetailsMeta" text="All slots start empty" class="inv-details-meta" />
+                        <ui:Label name="DetailsDesc" text="Click any Armor, Weapon, Capacity, or Backpack slot to inspect or equip looted items." class="inv-details-desc" />
+                        <ui:Button name="EquipActionButton" text="EQUIP" class="inv-action-btn inv-hidden" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

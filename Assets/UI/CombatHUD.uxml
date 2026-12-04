@@ -1,0 +1,77 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="CombatHUD.uss" />
+    <ui:VisualElement name="HudRoot" class="hud-root" picking-mode="Ignore">
+        <ui:VisualElement class="hud-top-row" picking-mode="Ignore">
+            <ui:VisualElement class="hud-spacer" picking-mode="Ignore" />
+
+            <ui:VisualElement name="TargetPanel" class="hud-panel hud-target-panel hud-hidden" picking-mode="Ignore">
+                <ui:VisualElement class="hud-target-header" picking-mode="Ignore">
+                    <ui:Label name="TargetName" text="ADAPTIVE ENEMY" class="hud-target-name" />
+                    <ui:Label name="TargetState" text="ENGAGING" class="hud-state-badge" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-bar-track" picking-mode="Ignore">
+                    <ui:VisualElement name="TargetHpFill" class="hud-bar-fill hud-bar-fill--enemy" />
+                </ui:VisualElement>
+                <ui:Label name="TargetHpText" text="100 / 100" class="hud-small-text" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="AiPanel" class="hud-panel hud-ai-panel" picking-mode="Ignore">
+                <ui:Label name="AiPanelTitle" text="ADAPTIVE AI (STANDBY)" class="hud-label" />
+                <ui:VisualElement class="hud-small-row" picking-mode="Ignore">
+                    <ui:Label text="Global IQ" class="hud-small-text" />
+                    <ui:Label name="AiIqValue" text="0%" class="hud-small-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-bar-track hud-bar-track--thin" picking-mode="Ignore">
+                    <ui:VisualElement name="AiIqFill" class="hud-bar-fill hud-bar-fill--ai" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-small-row" picking-mode="Ignore">
+                    <ui:Label text="Combo Adapt" class="hud-small-text" />
+                    <ui:Label name="ComboSpamValue" text="0%" class="hud-small-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-bar-track hud-bar-track--thin" picking-mode="Ignore">
+                    <ui:VisualElement name="ComboSpamFill" class="hud-bar-fill hud-bar-fill--warn" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-small-row" picking-mode="Ignore">
+                    <ui:Label text="Dash Adapt" class="hud-small-text" />
+                    <ui:Label name="DashSpamValue" text="0%" class="hud-small-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-bar-track hud-bar-track--thin" picking-mode="Ignore">
+                    <ui:VisualElement name="DashSpamFill" class="hud-bar-fill hud-bar-fill--warn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="hud-bottom-row" picking-mode="Ignore">
+            <ui:VisualElement picking-mode="Ignore">
+                <ui:Label name="CombatToast" text="" class="hud-toast hud-hidden" />
+                <ui:VisualElement name="AllyPanel" class="hud-panel hud-ally-panel hud-hidden" picking-mode="Ignore">
+                    <ui:VisualElement class="hud-hp-header" picking-mode="Ignore">
+                        <ui:Label name="AllyNameLabel" text="[Q] SUPPORT" class="hud-ally-label" />
+                        <ui:Label name="AllyHpText" text="100 / 100" class="hud-small-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="hud-bar-track hud-bar-track--thin" picking-mode="Ignore">
+                        <ui:VisualElement name="AllyHpFill" class="hud-bar-fill hud-bar-fill--ally" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="hud-panel hud-player-panel" picking-mode="Ignore">
+                    <ui:VisualElement class="hud-hp-header" picking-mode="Ignore">
+                        <ui:Label name="ActiveCharLabel" text="STRIKER HP" class="hud-label" />
+                        <ui:Label name="PlayerHpText" text="100 / 100" class="hud-hp-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="hud-bar-track" picking-mode="Ignore">
+                        <ui:VisualElement name="PlayerHpFill" class="hud-bar-fill hud-bar-fill--player" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:Label text="LMB Attack  |  Ctrl / RMB Dash  |  Tab / F Lock-On  |  Q Switch  |  I Inventory" class="hud-controls" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="CenterBanner" class="hud-banner hud-hidden" picking-mode="Ignore">
+            <ui:VisualElement class="hud-banner-card" picking-mode="Ignore">
+                <ui:Label name="BannerTitle" text="SIGNAL LOST" class="hud-banner-title" />
+                <ui:Label name="BannerSub" text="Neural link severed" class="hud-banner-sub" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

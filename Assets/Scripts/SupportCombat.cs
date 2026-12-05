@@ -35,6 +35,8 @@ public class SupportCombat : MonoBehaviour
     [SerializeField] private Color pulseColor = new Color(0.18f, 0.96f, 0.64f, 1f);
 
     public event Action<int, float, int> OnAttackHit;
+    public event Action OnRangedShotExecuted;
+    public event Action<int> OnFistAttackExecuted;
 
     private PlayerInput _playerInput;
     private InputAction _attackAction;
@@ -124,6 +126,7 @@ public class SupportCombat : MonoBehaviour
         int enemyMask = enemyLayer.value != 0 ? enemyLayer.value : ~0;
 
         _rig?.TriggerRangedShotPose();
+        OnRangedShotExecuted?.Invoke();
         CombatSlashVfx.SpawnHitBurst(muzzlePos, pulseColor, 0.36f, 0.10f);
 
         Action<float> onHit = isPlayerControlled
@@ -178,6 +181,7 @@ public class SupportCombat : MonoBehaviour
             _movement?.ApplyAttackLunge(transform.forward, isFinisher ? 4.5f : 3.2f);
 
         _rig?.TriggerAttackPose(executedIndex);
+        OnFistAttackExecuted?.Invoke(executedIndex);
 
         Vector3 origin = fistPoint != null
             ? fistPoint.position

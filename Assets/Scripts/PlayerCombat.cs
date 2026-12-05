@@ -92,6 +92,7 @@ public class PlayerCombat : MonoBehaviour
         _rig?.TriggerAttackPose(executedIndex);
         SpawnComboSlashVfx(executedIndex, isFinisher);
         PerformHitCheck(damage, isFinisher);
+        OnAttackExecuted?.Invoke(executedIndex + 1, damage);
 
         _comboIndex = (_comboIndex + 1) % comboDamages.Length;
         _lastAttackTime = Time.time;

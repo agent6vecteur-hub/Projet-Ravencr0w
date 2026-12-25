@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9ce070019643734eb3d40afff0b4329, type: 3}
+  m_Name: Cami_SMG_VectorSting
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: cami_smg_01
+  displayName: Vector Sting SMG
+  description: Compact rapid-fire submachine gun that shreds enemy shields in tight mobile skirmishes.
+  icon: {fileID: 21300000, guid: 73cab809227aa4007bbf54c41c211f3c, type: 3}
+  category: 1
+  armorSlot: 1
+  weaponClass: 102
+  ownerRestriction: 2
+  bonusDamage: 10
+  bonusArmor: 0
+  bonusMaxHealth: 0
+  cooldownSeconds: 0.11
+  attackSpeedMultiplier: 1.85
+  effectiveRange: 13
+  projectilesPerShot: 1
+  burstCount: 1
+  equippedVisualPrefab: {fileID: 8167065929844134025, guid: 5410f539464e241e0bb8cc5d185e6b0b, type: 3}
+  equipLocalPosition: {x: 0.01, y: 0.08, z: 0.02}
+  equipLocalEuler: {x: -78, y: 180, z: 0}
+  equipLocalScale: {x: 1, y: 1, z: 1}

@@ -5,8 +5,8 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 
 /// <summary>
-/// Minimalist Breath of the Wild-style transparent menu button feedback.
-/// Smoothly animates label color/opacity, subtle leftward shift, and accent bar
+/// Minimalist & Cyber-Tactical menu button feedback (used on both MainMenu and PauseMenu).
+/// Smoothly animates label color/opacity, optional glass card background, subtle shift, and accent bar
 /// on mouse hover or gamepad/keyboard selection using unscaled-time PrimeTween.
 /// </summary>
 [RequireComponent(typeof(UnityEngine.UI.Button))]
@@ -19,15 +19,20 @@ public class BotwMenuButton : MonoBehaviour,
 {
     [Header("Visual References")]
     [SerializeField] private TMP_Text labelText;
+    [SerializeField] private TMP_Text subtitleText;
     [SerializeField] private RectTransform contentRoot;
     [SerializeField] private UnityEngine.UI.Image selectionAccent;
+    [SerializeField] private UnityEngine.UI.Image cardBackground;
+    [SerializeField] private UnityEngine.UI.Image cardBorder;
 
     [Header("Colors & Motion")]
-    [SerializeField] private Color normalTextColor = new Color(0.92f, 0.94f, 0.98f, 0.68f);
+    [SerializeField] private Color normalTextColor = new Color(0.92f, 0.94f, 0.98f, 0.76f);
     [SerializeField] private Color highlightedTextColor = new Color(1f, 1f, 1f, 1f);
     [SerializeField] private Color pressedTextColor = new Color(0.22f, 0.74f, 0.97f, 1f);
     [SerializeField] private Color disabledTextColor = new Color(0.60f, 0.65f, 0.74f, 0.35f);
     [SerializeField] private Color accentColor = new Color(0.22f, 0.74f, 0.97f, 1f);
+    [SerializeField] private Color normalBgColor = new Color(0.055f, 0.086f, 0.153f, 0f);
+    [SerializeField] private Color highlightedBgColor = new Color(0.110f, 0.169f, 0.286f, 0.95f);
     [SerializeField] private float hoverShiftLeft = 14f;
     [SerializeField] private float transitionDuration = 0.16f;
 
@@ -85,12 +90,18 @@ public class BotwMenuButton : MonoBehaviour,
         StopActiveTweens();
     }
 
+    public void SetAccentTheme(Color newAccent)
+    {
+        accentColor = newAccent;
+        pressedTextColor = newAccent;
+        ApplyVisualState(_isHighlighted, instant: true);
+    }
+
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (!IsInteractable()) return;
         _isPointerOver = true;
 
-        // Keep keyboard/gamepad EventSystem focus synchronized with mouse hover
         if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject)
             EventSystem.current.SetSelectedGameObject(gameObject);
 
@@ -171,10 +182,22 @@ public class BotwMenuButton : MonoBehaviour,
         float targetX = _baseContentX - (highlighted ? hoverShiftLeft : 0f);
         float targetAccentAlpha = (interactable && highlighted) ? accentColor.a : 0f;
 
+        Color targetSubColor = highlighted
+            ? new Color(accentColor.r, accentColor.g, accentColor.b, 0.95f)
+            : new Color(0.58f, 0.66f, 0.78f, 0.72f);
+
+        Color targetBg = highlighted ? highlightedBgColor : normalBgColor;
+        Color targetBorder = highlighted
+            ? new Color(accentColor.r, accentColor.g, accentColor.b, 0.78f)
+            : new Color(0.22f, 0.31f, 0.45f, 0.42f);
+
         if (instant || !gameObject.activeInHierarchy)
         {
             if (labelText != null)
                 labelText.color = targetColor;
+
+            if (subtitleText != null)
+                subtitleText.color = targetSubColor;
 
             if (contentRoot != null)
             {
@@ -189,23 +212,47 @@ public class BotwMenuButton : MonoBehaviour,
                 c.a = targetAccentAlpha;
                 selectionAccent.color = c;
             }
+
+            if (cardBackground != null && normalBgColor.a + highlightedBgColor.a > 0.001f)
+                cardBackground.color = targetBg;
+
+            if (cardBorder != null)
+                cardBorder.color = targetBorder;
+
             return;
         }
 
         if (labelText != null)
             Tween.Color(labelText, targetColor, transitionDuration, Ease.OutQuad, useUnscaledTime: true);
 
+        if (subtitleText != null)
+            Tween.Color(subtitleText, targetSubColor, transitionDuration, Ease.OutQuad, useUnscaledTime: true);
+
         if (contentRoot != null)
             Tween.UIAnchoredPositionX(contentRoot, targetX, transitionDuration, Ease.OutCubic, useUnscaledTime: true);
 
         if (selectionAccent != null)
+        {
+            Color baseAccent = accentColor;
+            baseAccent.a = selectionAccent.color.a;
+            selectionAccent.color = baseAccent;
             Tween.Alpha(selectionAccent, targetAccentAlpha, transitionDuration, Ease.OutQuad, useUnscaledTime: true);
+        }
+
+        if (cardBackground != null && normalBgColor.a + highlightedBgColor.a > 0.001f)
+            Tween.Color(cardBackground, targetBg, transitionDuration, Ease.OutQuad, useUnscaledTime: true);
+
+        if (cardBorder != null)
+            Tween.Color(cardBorder, targetBorder, transitionDuration, Ease.OutQuad, useUnscaledTime: true);
     }
 
     private void StopActiveTweens()
     {
         if (labelText != null) Tween.StopAll(labelText);
+        if (subtitleText != null) Tween.StopAll(subtitleText);
         if (contentRoot != null) Tween.StopAll(contentRoot);
         if (selectionAccent != null) Tween.StopAll(selectionAccent);
+        if (cardBackground != null) Tween.StopAll(cardBackground);
+        if (cardBorder != null) Tween.StopAll(cardBorder);
     }
 }

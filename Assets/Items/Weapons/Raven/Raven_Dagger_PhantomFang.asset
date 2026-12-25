@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9ce070019643734eb3d40afff0b4329, type: 3}
+  m_Name: Raven_Dagger_PhantomFang
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: raven_dagger_01
+  displayName: Phantom Fang
+  description: Ultra-light phase dagger built for relentless close-quarters flurries and rapid dash strikes.
+  icon: {fileID: 21300000, guid: 18f58131a5ec640858316c17097eaeb3, type: 3}
+  category: 1
+  armorSlot: 1
+  weaponClass: 3
+  ownerRestriction: 1
+  bonusDamage: 15
+  bonusArmor: 0
+  bonusMaxHealth: 0
+  cooldownSeconds: 0.24
+  attackSpeedMultiplier: 1.45
+  effectiveRange: 1.8
+  projectilesPerShot: 1
+  burstCount: 1
+  equippedVisualPrefab: {fileID: 0}
+  equipLocalPosition: {x: 0.02, y: 0.08, z: 0.04}
+  equipLocalEuler: {x: 0, y: 90, z: -90}
+  equipLocalScale: {x: 1, y: 1, z: 1}

@@ -17,11 +17,14 @@ public class TitleSlideshow : MonoBehaviour
     [SerializeField] private List<Sprite> slides = new List<Sprite>();
 
     [Header("Timing & Ken Burns Motion")]
-    [SerializeField] private float slideHoldDuration = 6.5f;
-    [SerializeField] private float crossfadeDuration = 1.6f;
+    [SerializeField] private float slideHoldDuration = 6.0f;
+    [SerializeField] private float crossfadeDuration = 1.2f;
     [SerializeField] private float kenBurnsStartScale = 1.0f;
-    [SerializeField] private float kenBurnsEndScale = 1.08f;
-    [SerializeField] private bool randomizeStartSlide = false;
+    [SerializeField] private float kenBurnsEndScale = 1.06f;
+    [SerializeField] private bool randomizeStartSlide = true;
+    [SerializeField] private bool randomizeOrder = true;
+
+    public int CurrentSlideIndex => _currentIndex;
 
     private int _currentIndex;
     private bool _usingLayerA = true;
@@ -69,13 +72,14 @@ public class TitleSlideshow : MonoBehaviour
         _usingLayerA = true;
 
         ApplySlideToLayer(layerA, slides[_currentIndex]);
-        SetImageAlpha(layerA, 1f);
+        SetImageAlpha(layerA, 0f);
         layerA.rectTransform.localScale = Vector3.one * kenBurnsStartScale;
 
         SetImageAlpha(layerB, 0f);
         layerB.rectTransform.localScale = Vector3.one * kenBurnsStartScale;
 
         layerA.transform.SetAsLastSibling();
+        Tween.Alpha(layerA, 1f, Mathf.Min(crossfadeDuration, 0.9f), Ease.OutSine, useUnscaledTime: true);
 
         if (slides.Count == 1)
         {
@@ -111,7 +115,17 @@ public class TitleSlideshow : MonoBehaviour
         if (this == null || slides == null || slides.Count < 2 || layerA == null || layerB == null)
             return;
 
-        _currentIndex = (_currentIndex + 1) % slides.Count;
+        if (randomizeOrder)
+        {
+            int nextIndex = Random.Range(0, slides.Count - 1);
+            if (nextIndex >= _currentIndex)
+                nextIndex++;
+            _currentIndex = nextIndex;
+        }
+        else
+        {
+            _currentIndex = (_currentIndex + 1) % slides.Count;
+        }
 
         UnityEngine.UI.Image outgoing = _usingLayerA ? layerA : layerB;
         UnityEngine.UI.Image incoming = _usingLayerA ? layerB : layerA;

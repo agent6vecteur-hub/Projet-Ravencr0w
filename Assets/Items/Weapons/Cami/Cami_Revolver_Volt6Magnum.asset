@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9ce070019643734eb3d40afff0b4329, type: 3}
+  m_Name: Cami_Revolver_Volt6Magnum
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: cami_revolver_01
+  displayName: Volt-6 Arc Revolver
+  description: Six-chamber high-caliber arc revolver delivering heavy stopping power per precision shot.
+  icon: {fileID: 21300000, guid: 2b93777b117a447fb8d554f2c6894f5a, type: 3}
+  category: 1
+  armorSlot: 1
+  weaponClass: 101
+  ownerRestriction: 2
+  bonusDamage: 32
+  bonusArmor: 0
+  bonusMaxHealth: 0
+  cooldownSeconds: 0.58
+  attackSpeedMultiplier: 0.82
+  effectiveRange: 22
+  projectilesPerShot: 1
+  burstCount: 1
+  equippedVisualPrefab: {fileID: 0}
+  equipLocalPosition: {x: 0.02, y: 0.08, z: 0.04}
+  equipLocalEuler: {x: 0, y: 90, z: -90}
+  equipLocalScale: {x: 1, y: 1, z: 1}

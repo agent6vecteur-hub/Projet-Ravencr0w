@@ -12,6 +12,9 @@ public class PlayerInventory : MonoBehaviour
     public const int CapacitySlotCount = 4;  // Capacity 1..4
     public const int BackpackSlotCount = 12; // 4x3 storage grid
 
+    [Header("Character Ownership")]
+    [SerializeField] private EquipOwnerRestriction characterOwner = EquipOwnerRestriction.Any;
+
     [Header("Equipped Armor (Empty by default)")]
     [SerializeField] private ItemData[] armorSlots = new ItemData[ArmorSlotCount];
 
@@ -24,11 +27,15 @@ public class PlayerInventory : MonoBehaviour
     [Header("Backpack Storage (Empty by default)")]
     [SerializeField] private ItemData[] backpackSlots = new ItemData[BackpackSlotCount];
 
+    public EquipOwnerRestriction CharacterOwner => ResolveCharacterOwner();
+
     public event Action OnInventoryChanged;
 
     private void Awake()
     {
         EnsureSlotArraySizes();
+        if (characterOwner == EquipOwnerRestriction.Any)
+            characterOwner = ResolveCharacterOwner();
     }
 
     private void OnValidate()
@@ -96,6 +103,9 @@ public class PlayerInventory : MonoBehaviour
     {
         if (item == null) return true;
 
+        if (group != InventorySlotGroup.Backpack && !item.CanBeEquippedBy(ResolveCharacterOwner()))
+            return false;
+
         return group switch
         {
             InventorySlotGroup.Backpack => index >= 0 && index < BackpackSlotCount,
@@ -104,6 +114,26 @@ public class PlayerInventory : MonoBehaviour
             InventorySlotGroup.Capacity => item.category == ItemCategory.Capacity && index >= 0 && index < CapacitySlotCount,
             _ => false
         };
+    }
+
+    public bool CanEquipItem(ItemData item)
+    {
+        if (item == null || item.category == ItemCategory.Material) return false;
+        return item.CanBeEquippedBy(ResolveCharacterOwner());
+    }
+
+    private EquipOwnerRestriction ResolveCharacterOwner()
+    {
+        if (characterOwner != EquipOwnerRestriction.Any)
+            return characterOwner;
+
+        if (GetComponent<SupportCombat>() != null || gameObject.name.Contains("Support"))
+            return EquipOwnerRestriction.CamiOnly;
+
+        if (GetComponent<PlayerCombat>() != null || gameObject.name == "Player")
+            return EquipOwnerRestriction.RavenOnly;
+
+        return EquipOwnerRestriction.Any;
     }
 
     public bool AddItemToBackpack(ItemData item)
@@ -127,6 +157,7 @@ public class PlayerInventory : MonoBehaviour
     {
         ItemData item = GetSlot(InventorySlotGroup.Backpack, backpackIndex);
         if (item == null) return false;
+        if (!item.CanBeEquippedBy(ResolveCharacterOwner())) return false;
 
         if (item.category == ItemCategory.Armor)
         {

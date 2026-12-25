@@ -4,7 +4,7 @@ using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Manages the 2-character Glitchborn party (Striker + Support).
+/// Manages the 2-character Glitchborn party (Raven Striker + Cami Support).
 /// Press Q (or Gamepad Left Shoulder) to seamlessly switch control between characters.
 /// Whichever character is inactive immediately becomes an active AI companion that follows and fights alongside you.
 /// </summary>
@@ -24,11 +24,13 @@ public class PartyManager : MonoBehaviour
 
     [Header("Scene Systems")]
     [SerializeField] private ThirdPersonCamera thirdPersonCamera;
+    [SerializeField] private GlitchbornHUD glitchbornHud;
     [SerializeField] private CombatHUDController combatHud;
     [SerializeField] private InventoryUIController inventoryUi;
 
     public int ActiveIndex { get; private set; }
     public PartyMember ActiveMember => (members != null && ActiveIndex >= 0 && ActiveIndex < members.Length) ? members[ActiveIndex] : null;
+    public PartyMember[] Members => members;
 
     private float _lastSwitchTime = -10f;
     private const float SwitchCooldown = 0.25f;
@@ -36,6 +38,7 @@ public class PartyManager : MonoBehaviour
     private void Awake()
     {
         if (thirdPersonCamera == null) thirdPersonCamera = FindAnyObjectByType<ThirdPersonCamera>();
+        if (glitchbornHud == null) glitchbornHud = FindAnyObjectByType<GlitchbornHUD>();
         if (combatHud == null) combatHud = FindAnyObjectByType<CombatHUDController>();
         if (inventoryUi == null) inventoryUi = FindAnyObjectByType<InventoryUIController>();
     }
@@ -54,6 +57,7 @@ public class PartyManager : MonoBehaviour
     private void Update()
     {
         if (inventoryUi != null && inventoryUi.IsOpen) return;
+        if (Time.timeScale <= 0f) return;
         if (Time.time < _lastSwitchTime + SwitchCooldown) return;
 
         bool switchPressed = Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame;
@@ -64,6 +68,40 @@ public class PartyManager : MonoBehaviour
         {
             SwitchToNextLivingMember();
         }
+    }
+
+    public bool HasAnyLivingMember()
+    {
+        if (members == null) return false;
+        for (int i = 0; i < members.Length; i++)
+        {
+            if (IsMemberAlive(i))
+                return true;
+        }
+        return false;
+    }
+
+    public void RespawnAllMembers()
+    {
+        if (CheckpointManager.Instance != null)
+            CheckpointManager.Instance.RespawnPlayer();
+
+        if (members != null)
+        {
+            for (int i = 0; i < members.Length; i++)
+            {
+                GameObject go = members[i]?.characterObject;
+                if (go == null) continue;
+
+                if (go.TryGetComponent<PlayerHealth>(out var hp) && (hp.IsDead || hp.CurrentHealth < hp.MaxHealth))
+                    hp.Respawn();
+
+                if (go.TryGetComponent<CamiStealth>(out var stealth))
+                    stealth.ResetEnergy();
+            }
+        }
+
+        ActivateMember(Mathf.Clamp(ActiveIndex, 0, Mathf.Max(0, (members?.Length ?? 1) - 1)), force: true);
     }
 
     public void SwitchToNextLivingMember()
@@ -119,11 +157,26 @@ public class PartyManager : MonoBehaviour
             inventoryUi.SetActiveCharacter(activeGo);
         }
 
-        // Update Combat HUD (Active + Ally status)
-        if (combatHud != null)
+        int allyIdx = members.Length > 1 ? (ActiveIndex + 1) % members.Length : -1;
+        PartyMember ally = (allyIdx >= 0 && allyIdx != ActiveIndex) ? members[allyIdx] : null;
+
+        // Update primary uGUI GlitchbornHUD (Live Face Portrait + Vitals + Standby Ally)
+        if (glitchbornHud == null)
+            glitchbornHud = FindAnyObjectByType<GlitchbornHUD>();
+
+        if (glitchbornHud != null)
         {
-            int allyIdx = (ActiveIndex + 1) % members.Length;
-            PartyMember ally = allyIdx != ActiveIndex ? members[allyIdx] : null;
+            glitchbornHud.SetPartyContext(
+                activeGo,
+                members[ActiveIndex].displayName,
+                members[ActiveIndex].companionRole,
+                ally?.characterObject,
+                ally != null ? ally.displayName : string.Empty);
+        }
+
+        // Update legacy UI Toolkit Combat HUD if active
+        if (combatHud != null && combatHud.isActiveAndEnabled)
+        {
             combatHud.SetPartyContext(
                 activeGo,
                 members[ActiveIndex].displayName,
@@ -199,7 +252,7 @@ public class PartyManager : MonoBehaviour
     {
         if (members == null || index < 0 || index >= members.Length) return false;
         GameObject go = members[index]?.characterObject;
-        if (go == null) return false;
+        if (go == null || !go.activeInHierarchy) return false;
         return !go.TryGetComponent<PlayerHealth>(out var hp) || !hp.IsDead;
     }
 
@@ -227,7 +280,6 @@ public class PartyManager : MonoBehaviour
 
     private void HandleAnyMemberDied()
     {
-        // If the currently controlled character went down, automatically switch to a surviving ally!
         if (!IsMemberAlive(ActiveIndex))
         {
             SwitchToNextLivingMember();

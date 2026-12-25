@@ -10,8 +10,8 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private TargetLockOn targetLockOn;
 
     [Header("Déplacement")]
-    [SerializeField] private float walkSpeed = 6f;
-    [SerializeField] private float sprintSpeed = 10f;
+    [SerializeField] private float walkSpeed = 1.5f;
+    [SerializeField] private float sprintSpeed = 6.2f;
     [SerializeField] private float rotationSpeed = 12f;
 
     [Header("Saut & Gravité")]
@@ -45,6 +45,8 @@ public class PlayerMovement : MonoBehaviour
     private Vector3 _lungeVelocity;
 
     public bool IsDashing => _isDashing;
+    public float WalkSpeed => walkSpeed;
+    public float SprintSpeed => sprintSpeed;
 
     private void Awake()
     {
@@ -85,6 +87,9 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        if (_controller == null || !_controller.enabled)
+            return;
+
         Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
         Vector3 moveDir = GetCameraRelativeDirection(input);
 

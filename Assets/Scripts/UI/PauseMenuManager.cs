@@ -8,14 +8,17 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Reusable Breath of the Wild-style minimalist Pause Menu for Glitchborn gameplay scenes.
-/// - Triggered via New Input System (Escape / Gamepad Start, or optional InputActionReference).
-/// - Coordinates cleanly with InventoryUIController and Game Over state.
+/// Modern Cyber-Tactical Split-Screen Pause Menu for Glitchborn:
+/// - Left pane: Live 3D Mid-Action Freeze Showcase of the currently played character (frozen at exact combat pose,
+///   isolated with character-signature neon rim lighting, subtle bullet-time parallax & drag-to-orbit 360°).
+/// - Right pane: Sleek obsidian glass command deck + in-place System Options panel.
 /// - Uses PrimeTween with useUnscaledTime: true so all transitions play while Time.timeScale == 0f.
-/// - Always restores Time.timeScale = 1f before loading MainMenu or on destroy.
 /// </summary>
 public class PauseMenuManager : MonoBehaviour
 {
+    private static readonly Color RavenAccentColor = new Color(0.910f, 0.271f, 0.784f, 1f); // #E845C8
+    private static readonly Color CamiAccentColor = new Color(0.133f, 0.827f, 0.933f, 1f);  // #22D3EE
+
     [Header("Scene Routing")]
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
@@ -27,7 +30,28 @@ public class PauseMenuManager : MonoBehaviour
     [SerializeField] private CanvasGroup backdropCanvasGroup;
     [SerializeField] private CanvasGroup menuPanelCanvasGroup;
     [SerializeField] private RectTransform menuPanelRect;
+    [SerializeField] private CanvasGroup showcaseCanvasGroup;
+    [SerializeField] private RectTransform showcaseRect;
     [SerializeField] private CanvasGroup fadeOverlay;
+
+    [Header("Live Mid-Action 3D Showcase")]
+    [SerializeField] private PauseActionShowcaseCamera showcaseCamera;
+    [SerializeField] private UnityEngine.UI.RawImage showcaseRawImage;
+    [SerializeField] private TMP_Text showcaseOverlineText;
+    [SerializeField] private TMP_Text showcaseCharacterNameText;
+    [SerializeField] private TMP_Text showcaseActionBadgeText;
+    [SerializeField] private UnityEngine.UI.Image showcaseActionBadgeBg;
+    [SerializeField] private TMP_Text showcaseFrameLockText;
+    [SerializeField] private TMP_Text showcaseLoadoutText;
+    [SerializeField] private TMP_Text showcaseHpValueText;
+    [SerializeField] private UnityEngine.UI.Image showcaseHpFillImage;
+    [SerializeField] private TMP_Text showcaseSyncValueText;
+    [SerializeField] private UnityEngine.UI.Image showcaseSyncFillImage;
+    [SerializeField] private TMP_Text footerStatusText;
+
+    [Header("Dynamic Theme Accent Graphics")]
+    [SerializeField] private UnityEngine.UI.Image[] themeAccentImages;
+    [SerializeField] private TMP_Text[] themeAccentTexts;
 
     [Header("Pause Buttons")]
     [SerializeField] private UnityEngine.UI.Button resumeButton;
@@ -43,7 +67,7 @@ public class PauseMenuManager : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button optionsBackButton;
 
     [Header("Animation Timings (Unscaled Time)")]
-    [SerializeField] private float openFadeDuration = 0.20f;
+    [SerializeField] private float openFadeDuration = 0.22f;
     [SerializeField] private float closeFadeDuration = 0.16f;
     [SerializeField] private float panelSlideOffset = 28f;
     [SerializeField] private float sceneFadeOutDuration = 0.45f;
@@ -55,11 +79,15 @@ public class PauseMenuManager : MonoBehaviour
     private bool _isTransitioning;
     private bool _inventoryWasOpenLastFrame;
     private Vector2 _menuPanelBasePos;
+    private Vector2 _showcaseBasePos;
     private bool _panelPosCaptured;
+    private bool _showcasePosCaptured;
     private Coroutine _transitionRoutine;
 
     private InventoryUIController _inventoryUi;
-    private readonly List<Behaviour> _suspendedGameplayBehaviours = new List<Behaviour>(12);
+    private GlitchbornHUD _gameplayHud;
+    private bool _hidGameplayHud;
+    private readonly List<Behaviour> _suspendedGameplayBehaviours = new List<Behaviour>(16);
 
     private void Awake()
     {
@@ -70,6 +98,18 @@ public class PauseMenuManager : MonoBehaviour
             _menuPanelBasePos = menuPanelRect.anchoredPosition;
             _panelPosCaptured = true;
         }
+
+        if (showcaseRect != null)
+        {
+            _showcaseBasePos = showcaseRect.anchoredPosition;
+            _showcasePosCaptured = true;
+        }
+
+        if (showcaseCamera == null)
+            showcaseCamera = FindAnyObjectByType<PauseActionShowcaseCamera>();
+
+        if (showcaseCamera != null && showcaseRawImage != null)
+            showcaseCamera.BindRawImage(showcaseRawImage);
 
         HideImmediate();
     }
@@ -108,6 +148,7 @@ public class PauseMenuManager : MonoBehaviour
     private void Start()
     {
         _inventoryUi = FindAnyObjectByType<InventoryUIController>();
+        _gameplayHud = FindAnyObjectByType<GlitchbornHUD>();
         ConfigureExplicitNavigation();
     }
 
@@ -129,7 +170,6 @@ public class PauseMenuManager : MonoBehaviour
             }
             else if (!inventoryOpenNow && !_inventoryWasOpenLastFrame && Time.timeScale > 0.001f)
             {
-                // Avoid colliding with Inventory closing on Escape or Game Over (Time.timeScale == 0)
                 Pause();
             }
         }
@@ -149,7 +189,11 @@ public class PauseMenuManager : MonoBehaviour
 
         StopAllManagedTweens();
 
-        // Always restore Time.timeScale if destroyed while paused
+        if (showcaseCamera != null)
+            showcaseCamera.EndShowcase();
+
+        RestoreGameplayHudVisibility();
+
         if (_isPaused)
             Time.timeScale = 1f;
     }
@@ -158,17 +202,24 @@ public class PauseMenuManager : MonoBehaviour
     {
         if (_isPaused || _isTransitioning) return;
 
+        // Resolve active character BEFORE suspending PartyManager
+        GameObject activeChar = ResolveActiveCharacter(out string activeName, out string allyName, out bool isCami);
+        Color accent = isCami ? CamiAccentColor : RavenAccentColor;
+
         _isPaused = true;
         _isOptionsOpen = false;
         Time.timeScale = 0f;
 
         SuspendGameplayControls();
+        SetGameplayHudVisible(false);
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
         if (pauseRoot != null)
             pauseRoot.SetActive(true);
+
+        ApplyCharacterThemeAndFreezeShowcase(activeChar, activeName, allyName, isCami, accent);
 
         if (optionsPanel != null)
         {
@@ -188,6 +239,18 @@ public class PauseMenuManager : MonoBehaviour
             Tween.Alpha(backdropCanvasGroup, 1f, openFadeDuration, Ease.OutQuad, useUnscaledTime: true);
         }
 
+        if (showcaseCanvasGroup != null)
+        {
+            showcaseCanvasGroup.alpha = 0f;
+            Tween.Alpha(showcaseCanvasGroup, 1f, openFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+        }
+
+        if (showcaseRect != null && _showcasePosCaptured)
+        {
+            showcaseRect.anchoredPosition = _showcaseBasePos - new Vector2(panelSlideOffset, 0f);
+            Tween.UIAnchoredPositionX(showcaseRect, _showcaseBasePos.x, openFadeDuration, Ease.OutCubic, useUnscaledTime: true);
+        }
+
         if (menuPanelCanvasGroup != null)
         {
             menuPanelCanvasGroup.alpha = 0f;
@@ -202,6 +265,8 @@ public class PauseMenuManager : MonoBehaviour
             Tween.UIAnchoredPositionX(menuPanelRect, _menuPanelBasePos.x, openFadeDuration, Ease.OutCubic, useUnscaledTime: true);
         }
 
+        Canvas.ForceUpdateCanvases();
+
         if (resumeButton != null)
             SetSelectedUI(resumeButton.gameObject);
     }
@@ -214,7 +279,11 @@ public class PauseMenuManager : MonoBehaviour
         _isOptionsOpen = false;
         Time.timeScale = 1f;
 
+        if (showcaseCamera != null)
+            showcaseCamera.EndShowcase();
+
         RestoreGameplayControls();
+        RestoreGameplayHudVisibility();
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -223,6 +292,9 @@ public class PauseMenuManager : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(null);
 
         StopAllManagedTweens();
+
+        if (showcaseCanvasGroup != null)
+            Tween.Alpha(showcaseCanvasGroup, 0f, closeFadeDuration, Ease.OutQuad, useUnscaledTime: true);
 
         if (menuPanelCanvasGroup != null)
         {
@@ -272,13 +344,15 @@ public class PauseMenuManager : MonoBehaviour
         optionsPanel.blocksRaycasts = true;
 
         Tween.StopAll(optionsPanel);
+        optionsPanel.alpha = 0f;
         Tween.Alpha(optionsPanel, 1f, openFadeDuration, Ease.OutQuad, useUnscaledTime: true);
 
         if (menuPanelCanvasGroup != null)
         {
             menuPanelCanvasGroup.interactable = false;
+            menuPanelCanvasGroup.blocksRaycasts = false;
             Tween.StopAll(menuPanelCanvasGroup);
-            Tween.Alpha(menuPanelCanvasGroup, 0.25f, openFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+            Tween.Alpha(menuPanelCanvasGroup, 0f, closeFadeDuration, Ease.OutQuad, useUnscaledTime: true);
         }
 
         GameObject focusTarget = masterVolumeSlider != null
@@ -306,8 +380,9 @@ public class PauseMenuManager : MonoBehaviour
         if (menuPanelCanvasGroup != null)
         {
             menuPanelCanvasGroup.interactable = true;
+            menuPanelCanvasGroup.blocksRaycasts = true;
             Tween.StopAll(menuPanelCanvasGroup);
-            Tween.Alpha(menuPanelCanvasGroup, 1f, closeFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+            Tween.Alpha(menuPanelCanvasGroup, 1f, openFadeDuration, Ease.OutQuad, useUnscaledTime: true);
         }
 
         if (optionsButton != null)
@@ -319,7 +394,6 @@ public class PauseMenuManager : MonoBehaviour
         if (_isTransitioning) return;
         _isTransitioning = true;
 
-        // Auto-save current scene progress before returning to Title
         SaveCurrentSceneProgress();
 
         if (_transitionRoutine != null)
@@ -334,6 +408,8 @@ public class PauseMenuManager : MonoBehaviour
         _isTransitioning = true;
 
         SaveCurrentSceneProgress();
+        if (showcaseCamera != null)
+            showcaseCamera.EndShowcase();
         Time.timeScale = 1f;
 
         if (fadeOverlay != null)
@@ -348,6 +424,155 @@ public class PauseMenuManager : MonoBehaviour
         {
             QuitApplication();
         }
+    }
+
+    private void ApplyCharacterThemeAndFreezeShowcase(GameObject activeChar, string activeName, string allyName, bool isCami, Color accent)
+    {
+        if (showcaseCamera == null)
+            showcaseCamera = FindAnyObjectByType<PauseActionShowcaseCamera>();
+
+        string actionLabel = "MID-ACTION // COMBAT READY";
+        float normTime = 0f;
+        if (showcaseCamera != null)
+        {
+            if (showcaseRawImage != null)
+                showcaseCamera.BindRawImage(showcaseRawImage);
+            actionLabel = showcaseCamera.BeginShowcase(activeChar, accent, out normTime);
+        }
+
+        if (showcaseOverlineText != null)
+        {
+            showcaseOverlineText.text = "STASIS CAPTURE // LIVE 3D FEED";
+            showcaseOverlineText.color = accent;
+        }
+
+        if (showcaseCharacterNameText != null)
+            showcaseCharacterNameText.text = activeName;
+
+        if (showcaseActionBadgeText != null)
+        {
+            showcaseActionBadgeText.text = actionLabel;
+            showcaseActionBadgeText.color = accent;
+        }
+
+        if (showcaseActionBadgeBg != null)
+        {
+            Color bg = accent;
+            bg.a = 0.18f;
+            showcaseActionBadgeBg.color = bg;
+        }
+
+        if (showcaseFrameLockText != null)
+            showcaseFrameLockText.text = $"PHASE LOCK {(normTime * 100f):00.0}%   |   T+{Time.time:00.0}s";
+
+        if (showcaseLoadoutText != null)
+        {
+            showcaseLoadoutText.text = isCami
+                ? "ROLE: RANGED SUPPORT   •   ARMAMENT: PULSE BLASTER"
+                : "ROLE: MELEE STRIKER   •   ARMAMENT: ENERGY BLADE";
+        }
+
+        float curHp = 100f;
+        float maxHp = 100f;
+        if (activeChar != null && activeChar.TryGetComponent<PlayerHealth>(out var hp))
+        {
+            curHp = hp.CurrentHealth;
+            maxHp = hp.MaxHealth;
+        }
+        float hpRatio = maxHp > 0f ? Mathf.Clamp01(curHp / maxHp) : 0f;
+        if (showcaseHpFillImage != null)
+            showcaseHpFillImage.fillAmount = hpRatio;
+        if (showcaseHpValueText != null)
+            showcaseHpValueText.text = $"HP {Mathf.CeilToInt(curHp)}/{Mathf.CeilToInt(maxHp)}";
+
+        float syncRatio = 1f;
+        if (activeChar != null && activeChar.TryGetComponent<CamiStealth>(out var stealth))
+            syncRatio = stealth.EnergyNormalized;
+        if (showcaseSyncFillImage != null)
+            showcaseSyncFillImage.fillAmount = syncRatio;
+        if (showcaseSyncValueText != null)
+            showcaseSyncValueText.text = $"SYNC {Mathf.RoundToInt(syncRatio * 100f)}%";
+
+        if (footerStatusText != null)
+        {
+            string rawScene = SceneManager.GetActiveScene().name;
+            string sceneTitle = rawScene == "SampleScene" ? "COMBAT ARENA 01" : rawScene.ToUpperInvariant();
+            footerStatusText.text = $"SECTOR: {sceneTitle}  •  ALLY: {allyName}  •  AUTO-SAVE READY";
+        }
+
+        if (themeAccentImages != null)
+        {
+            for (int i = 0; i < themeAccentImages.Length; i++)
+            {
+                if (themeAccentImages[i] == null) continue;
+                float preservedAlpha = themeAccentImages[i].color.a;
+                Color c = accent;
+                c.a = preservedAlpha > 0.01f ? preservedAlpha : 0.85f;
+                themeAccentImages[i].color = c;
+            }
+        }
+
+        if (themeAccentTexts != null)
+        {
+            for (int i = 0; i < themeAccentTexts.Length; i++)
+            {
+                if (themeAccentTexts[i] == null) continue;
+                themeAccentTexts[i].color = accent;
+            }
+        }
+
+        BotwMenuButton[] menuBtns = pauseRoot != null
+            ? pauseRoot.GetComponentsInChildren<BotwMenuButton>(true)
+            : GetComponentsInChildren<BotwMenuButton>(true);
+        for (int i = 0; i < menuBtns.Length; i++)
+        {
+            if (menuBtns[i] != null)
+                menuBtns[i].SetAccentTheme(accent);
+        }
+    }
+
+    private static GameObject ResolveActiveCharacter(out string activeName, out string allyName, out bool isCami)
+    {
+        PartyManager party = FindAnyObjectByType<PartyManager>();
+        GameObject activeGo = party != null ? party.ActiveMember?.characterObject : null;
+        if (activeGo == null)
+        {
+            PlayerHealth fallbackHp = FindAnyObjectByType<PlayerHealth>();
+            activeGo = fallbackHp != null ? fallbackHp.gameObject : null;
+        }
+
+        isCami = activeGo != null && (activeGo.GetComponent<SupportCombat>() != null || activeGo.name.Contains("Support"));
+        activeName = isCami ? "CAMI" : "RAVEN";
+        allyName = isCami ? "RAVEN" : "CAMI";
+        return activeGo;
+    }
+
+    private void SetGameplayHudVisible(bool visible)
+    {
+        if (_gameplayHud == null)
+            _gameplayHud = FindAnyObjectByType<GlitchbornHUD>();
+
+        if (_gameplayHud == null) return;
+
+        if (!visible)
+        {
+            if (_gameplayHud.gameObject.activeSelf)
+            {
+                _gameplayHud.gameObject.SetActive(false);
+                _hidGameplayHud = true;
+            }
+        }
+        else
+        {
+            RestoreGameplayHudVisibility();
+        }
+    }
+
+    private void RestoreGameplayHudVisibility()
+    {
+        if (_hidGameplayHud && _gameplayHud != null)
+            _gameplayHud.gameObject.SetActive(true);
+        _hidGameplayHud = false;
     }
 
     private IEnumerator FadeAndReturnToTitleRoutine()
@@ -365,7 +590,9 @@ public class PauseMenuManager : MonoBehaviour
                 yield return null;
         }
 
-        // CRITICAL: Always restore Time.timeScale = 1f before loading MainMenu
+        if (showcaseCamera != null)
+            showcaseCamera.EndShowcase();
+
         Time.timeScale = 1f;
         _isPaused = false;
         Cursor.lockState = CursorLockMode.None;
@@ -497,6 +724,9 @@ public class PauseMenuManager : MonoBehaviour
             backdropCanvasGroup.blocksRaycasts = false;
         }
 
+        if (showcaseCanvasGroup != null)
+            showcaseCanvasGroup.alpha = 0f;
+
         if (menuPanelCanvasGroup != null)
         {
             menuPanelCanvasGroup.alpha = 0f;
@@ -571,6 +801,8 @@ public class PauseMenuManager : MonoBehaviour
     {
         Tween.StopAll(this);
         if (backdropCanvasGroup != null) Tween.StopAll(backdropCanvasGroup);
+        if (showcaseCanvasGroup != null) Tween.StopAll(showcaseCanvasGroup);
+        if (showcaseRect != null) Tween.StopAll(showcaseRect);
         if (menuPanelCanvasGroup != null) Tween.StopAll(menuPanelCanvasGroup);
         if (menuPanelRect != null) Tween.StopAll(menuPanelRect);
         if (optionsPanel != null) Tween.StopAll(optionsPanel);

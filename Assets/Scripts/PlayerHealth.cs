@@ -11,6 +11,10 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [SerializeField] private float maxHealth = 100f;
     [SerializeField] private float postHitInvulnerability = 0.35f;
 
+    [Header("Tutorial Immortality Floor")]
+    [SerializeField] private bool isInvincibleFloorEnabled = false;
+    [SerializeField] private float minHealthFloor = 6f;
+
     [Header("Visual Feedback")]
     [SerializeField] private Color hitFlashColor = new Color(1f, 0.25f, 0.25f, 1f);
     [SerializeField] private Color dodgeFlashColor = new Color(0.2f, 0.95f, 1f, 1f);
@@ -28,6 +32,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public float HealthNormalized => maxHealth > 0f ? Mathf.Clamp01(CurrentHealth / maxHealth) : 0f;
     public bool IsDead => _isDead;
     public bool IsInvulnerable => Time.time < _invulnerableUntil;
+    public bool IsInvincibleFloorEnabled => isInvincibleFloorEnabled;
+    public float MinHealthFloor => minHealthFloor;
 
     public event Action<float, float> OnHealthChanged;
     public event Action<float> OnDamaged;
@@ -90,6 +96,18 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         }
     }
 
+    public void SetInvincibleFloor(bool enabled, float floor = 6f)
+    {
+        EnsureInitialized();
+        isInvincibleFloorEnabled = enabled;
+        minHealthFloor = Mathf.Clamp(floor, 1f, maxHealth);
+        if (isInvincibleFloorEnabled && !_isDead && _currentHealth < minHealthFloor)
+        {
+            _currentHealth = minHealthFloor;
+            OnHealthChanged?.Invoke(_currentHealth, maxHealth);
+        }
+    }
+
     public void GrantInvulnerability(float duration)
     {
         float targetTime = Time.time + Mathf.Max(0f, duration);
@@ -120,7 +138,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             return;
         }
 
-        _currentHealth = Mathf.Max(0f, _currentHealth - amount);
+        float effectiveFloor = isInvincibleFloorEnabled ? Mathf.Clamp(minHealthFloor, 1f, maxHealth) : 0f;
+        _currentHealth = Mathf.Max(effectiveFloor, _currentHealth - amount);
         GrantInvulnerability(postHitInvulnerability);
         TriggerFlash(hitFlashColor, flashDuration);
 
@@ -135,7 +154,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         OnHealthChanged?.Invoke(_currentHealth, maxHealth);
         Debug.Log($"Player hit for {amount:0} damage! HP: {_currentHealth:0}/{maxHealth:0}");
 
-        if (_currentHealth <= 0f)
+        if (!isInvincibleFloorEnabled && _currentHealth <= 0f)
         {
             HandleDeath();
         }

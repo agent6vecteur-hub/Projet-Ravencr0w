@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using PrimeTween;
@@ -9,12 +10,28 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Controls the Breath of the Wild-style Title Screen in the MainMenu scene.
-/// - Fades in the top-right logo and bottom-right minimalist menu stack via PrimeTween.
-/// - Checks SaveSystem on start to show/hide Continue and focus the first available button.
+/// - Dynamically shows/hides Continue based on SaveSystem.HasAnySave().
+/// - Clicking Continue opens a sleek, PrimeTween-animated Save Slot Selector panel
+///   listing every available save slot with slot name, date/time, progress, Load, and Delete buttons.
 /// - Smoothly fades a full-screen black CanvasGroup overlay before loading scenes asynchronously.
 /// </summary>
 public class MainMenuManager : MonoBehaviour
 {
+    [Serializable]
+    public class SaveSlotCardRefs
+    {
+        public GameObject cardRoot;
+        public TMP_Text slotTitleText;
+        public TMP_Text timestampText;
+        public TMP_Text progressText;
+        public UnityEngine.UI.Image accentStrip;
+        public UnityEngine.UI.Button loadButton;
+        public UnityEngine.UI.Button deleteButton;
+    }
+
+    private static readonly Color CamiCyanAccent = new Color(0.133f, 0.827f, 0.933f, 1f);
+    private static readonly Color RavenPinkAccent = new Color(0.910f, 0.271f, 0.784f, 1f);
+
     [Header("Scene Routing")]
     [SerializeField] private string newGameSceneName = "SampleScene";
 
@@ -30,6 +47,13 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button optionsButton;
     [SerializeField] private UnityEngine.UI.Button quitButton;
 
+    [Header("Save Slot Selector Sub-Panel")]
+    [SerializeField] private CanvasGroup saveSelectorPanel;
+    [SerializeField] private RectTransform saveSelectorRect;
+    [SerializeField] private SaveSlotCardRefs[] saveSlotCards;
+    [SerializeField] private TMP_Text saveEmptyMessageText;
+    [SerializeField] private UnityEngine.UI.Button saveSelectorBackButton;
+
     [Header("Options Sub-Panel")]
     [SerializeField] private CanvasGroup optionsPanel;
     [SerializeField] private UnityEngine.UI.Slider masterVolumeSlider;
@@ -44,17 +68,24 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private float menuFadeDelay = 0.45f;
     [SerializeField] private float menuFadeDuration = 0.55f;
     [SerializeField] private float sceneFadeOutDuration = 0.65f;
-    [SerializeField] private float optionsFadeDuration = 0.22f;
+    [SerializeField] private float subPanelFadeDuration = 0.24f;
+    [SerializeField] private float subPanelSlideOffset = 28f;
+
+    public bool IsSaveSelectorOpen => _isSaveSelectorOpen;
 
     private bool _isTransitioning;
     private bool _isOptionsOpen;
+    private bool _isSaveSelectorOpen;
     private Coroutine _loadRoutine;
     private Vector2 _logoBasePos;
     private bool _logoPosCaptured;
+    private Vector2 _saveSelectorBasePos;
+    private bool _saveSelectorPosCaptured;
+
+    private readonly List<SaveSystem.SaveData> _displayedSaves = new List<SaveSystem.SaveData>(4);
 
     private void Awake()
     {
-        // Guarantee normal time scale and unlocked cursor on title screen
         Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -67,13 +98,14 @@ public class MainMenuManager : MonoBehaviour
             _logoPosCaptured = true;
         }
 
-        if (optionsPanel != null)
+        if (saveSelectorRect != null)
         {
-            optionsPanel.alpha = 0f;
-            optionsPanel.interactable = false;
-            optionsPanel.blocksRaycasts = false;
-            optionsPanel.gameObject.SetActive(false);
+            _saveSelectorBasePos = saveSelectorRect.anchoredPosition;
+            _saveSelectorPosCaptured = true;
         }
+
+        HideSubPanelImmediate(optionsPanel);
+        HideSubPanelImmediate(saveSelectorPanel);
     }
 
     private void OnEnable()
@@ -83,11 +115,14 @@ public class MainMenuManager : MonoBehaviour
         if (optionsButton != null) optionsButton.onClick.AddListener(OnOptionsClicked);
         if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
         if (optionsBackButton != null) optionsBackButton.onClick.AddListener(CloseOptions);
+        if (saveSelectorBackButton != null) saveSelectorBackButton.onClick.AddListener(CloseSaveSelector);
 
         if (masterVolumeSlider != null)
             masterVolumeSlider.onValueChanged.AddListener(HandleVolumeChanged);
         if (fullscreenToggle != null)
             fullscreenToggle.onValueChanged.AddListener(HandleFullscreenChanged);
+
+        ConfigureSaveDependentMenu();
     }
 
     private void OnDisable()
@@ -97,11 +132,14 @@ public class MainMenuManager : MonoBehaviour
         if (optionsButton != null) optionsButton.onClick.RemoveListener(OnOptionsClicked);
         if (quitButton != null) quitButton.onClick.RemoveListener(OnQuitClicked);
         if (optionsBackButton != null) optionsBackButton.onClick.RemoveListener(CloseOptions);
+        if (saveSelectorBackButton != null) saveSelectorBackButton.onClick.RemoveListener(CloseSaveSelector);
 
         if (masterVolumeSlider != null)
             masterVolumeSlider.onValueChanged.RemoveListener(HandleVolumeChanged);
         if (fullscreenToggle != null)
             fullscreenToggle.onValueChanged.RemoveListener(HandleFullscreenChanged);
+
+        ClearSlotCardListeners();
     }
 
     private void Start()
@@ -115,13 +153,15 @@ public class MainMenuManager : MonoBehaviour
     {
         if (_isTransitioning) return;
 
-        if (_isOptionsOpen)
-        {
-            bool cancelPressed = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-                                 || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
-            if (cancelPressed)
-                CloseOptions();
-        }
+        bool cancelPressed = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                             || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+
+        if (!cancelPressed) return;
+
+        if (_isSaveSelectorOpen)
+            CloseSaveSelector();
+        else if (_isOptionsOpen)
+            CloseOptions();
     }
 
     private void OnDestroy()
@@ -134,13 +174,23 @@ public class MainMenuManager : MonoBehaviour
 
     public void OnContinueClicked()
     {
-        if (_isTransitioning) return;
+        if (_isTransitioning || _isOptionsOpen) return;
 
-        string sceneToLoad = newGameSceneName;
-        if (SaveSystem.TryLoad(out SaveSystem.SaveData saveData) && !string.IsNullOrWhiteSpace(saveData.sceneName))
-            sceneToLoad = saveData.sceneName;
+        if (!SaveSystem.HasAnySave())
+        {
+            ConfigureSaveDependentMenu();
+            return;
+        }
 
-        BeginSceneTransition(sceneToLoad);
+        if (saveSelectorPanel != null)
+        {
+            OpenSaveSelector();
+            return;
+        }
+
+        // Safe fallback if Save Selector panel isn't wired yet
+        if (SaveSystem.TryLoad(out SaveSystem.SaveData latest))
+            LoadSaveSlot(latest.slotId);
     }
 
     public void OnNewGameClicked()
@@ -148,12 +198,109 @@ public class MainMenuManager : MonoBehaviour
         if (_isTransitioning) return;
 
         SaveSystem.CreateNewGameSave(newGameSceneName);
+        IntroSequenceManager.RequestNewGameOnSceneLoad();
         BeginSceneTransition(newGameSceneName);
+    }
+
+    public void OpenSaveSelector()
+    {
+        if (_isTransitioning || _isSaveSelectorOpen || saveSelectorPanel == null) return;
+
+        _isSaveSelectorOpen = true;
+        RefreshSaveSlotCards();
+
+        saveSelectorPanel.gameObject.SetActive(true);
+        saveSelectorPanel.interactable = true;
+        saveSelectorPanel.blocksRaycasts = true;
+
+        Tween.StopAll(saveSelectorPanel);
+        saveSelectorPanel.alpha = 0f;
+        Tween.Alpha(saveSelectorPanel, 1f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+
+        if (saveSelectorRect != null && _saveSelectorPosCaptured)
+        {
+            Tween.StopAll(saveSelectorRect);
+            saveSelectorRect.anchoredPosition = _saveSelectorBasePos + new Vector2(subPanelSlideOffset, 0f);
+            Tween.UIAnchoredPositionX(saveSelectorRect, _saveSelectorBasePos.x, subPanelFadeDuration, Ease.OutCubic, useUnscaledTime: true);
+        }
+
+        if (menuStackCanvasGroup != null)
+        {
+            menuStackCanvasGroup.interactable = false;
+            Tween.StopAll(menuStackCanvasGroup);
+            Tween.Alpha(menuStackCanvasGroup, 0.22f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+        }
+
+        GameObject focusTarget = saveSelectorBackButton != null ? saveSelectorBackButton.gameObject : null;
+        if (saveSlotCards != null && saveSlotCards.Length > 0 && saveSlotCards[0] != null &&
+            saveSlotCards[0].cardRoot != null && saveSlotCards[0].cardRoot.activeSelf && saveSlotCards[0].loadButton != null)
+        {
+            focusTarget = saveSlotCards[0].loadButton.gameObject;
+        }
+        SetSelectedUI(focusTarget);
+    }
+
+    public void CloseSaveSelector()
+    {
+        if (!_isSaveSelectorOpen || saveSelectorPanel == null) return;
+
+        _isSaveSelectorOpen = false;
+        saveSelectorPanel.interactable = false;
+        saveSelectorPanel.blocksRaycasts = false;
+
+        Tween.StopAll(saveSelectorPanel);
+        Tween.Alpha(saveSelectorPanel, 0f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true)
+            .OnComplete(this, static mgr =>
+            {
+                if (mgr != null && !mgr._isSaveSelectorOpen && mgr.saveSelectorPanel != null)
+                    mgr.saveSelectorPanel.gameObject.SetActive(false);
+            });
+
+        if (menuStackCanvasGroup != null)
+        {
+            menuStackCanvasGroup.interactable = true;
+            Tween.StopAll(menuStackCanvasGroup);
+            Tween.Alpha(menuStackCanvasGroup, 1f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+        }
+
+        ConfigureSaveDependentMenu();
+    }
+
+    public void LoadSaveSlot(int slotId)
+    {
+        if (_isTransitioning) return;
+
+        SaveSystem.SaveData data = SaveSystem.LoadGame(slotId);
+        if (data == null)
+        {
+            RefreshSaveSlotCards();
+            return;
+        }
+
+        if (data.tutorialCompleted)
+            IntroSequenceManager.ClearPendingNewGame();
+        else
+            IntroSequenceManager.RequestNewGameOnSceneLoad();
+
+        string targetScene = string.IsNullOrWhiteSpace(data.sceneName) ? newGameSceneName : data.sceneName;
+        BeginSceneTransition(targetScene);
+    }
+
+    public void DeleteSaveSlot(int slotId)
+    {
+        if (_isTransitioning) return;
+
+        SaveSystem.DeleteSave(slotId);
+        RefreshSaveSlotCards();
+        ConfigureSaveDependentMenu();
+
+        if (!SaveSystem.HasAnySave() && _isSaveSelectorOpen)
+            CloseSaveSelector();
     }
 
     public void OnOptionsClicked()
     {
-        if (_isTransitioning || _isOptionsOpen || optionsPanel == null) return;
+        if (_isTransitioning || _isOptionsOpen || _isSaveSelectorOpen || optionsPanel == null) return;
 
         _isOptionsOpen = true;
         SyncOptionsWidgets();
@@ -163,13 +310,13 @@ public class MainMenuManager : MonoBehaviour
         optionsPanel.blocksRaycasts = true;
 
         Tween.StopAll(optionsPanel);
-        Tween.Alpha(optionsPanel, 1f, optionsFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+        Tween.Alpha(optionsPanel, 1f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true);
 
         if (menuStackCanvasGroup != null)
         {
             menuStackCanvasGroup.interactable = false;
             Tween.StopAll(menuStackCanvasGroup);
-            Tween.Alpha(menuStackCanvasGroup, 0.25f, optionsFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+            Tween.Alpha(menuStackCanvasGroup, 0.25f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true);
         }
 
         GameObject focusTarget = masterVolumeSlider != null
@@ -187,7 +334,7 @@ public class MainMenuManager : MonoBehaviour
         optionsPanel.blocksRaycasts = false;
 
         Tween.StopAll(optionsPanel);
-        Tween.Alpha(optionsPanel, 0f, optionsFadeDuration, Ease.OutQuad, useUnscaledTime: true)
+        Tween.Alpha(optionsPanel, 0f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true)
             .OnComplete(this, static mgr =>
             {
                 if (mgr != null && !mgr._isOptionsOpen && mgr.optionsPanel != null)
@@ -198,7 +345,7 @@ public class MainMenuManager : MonoBehaviour
         {
             menuStackCanvasGroup.interactable = true;
             Tween.StopAll(menuStackCanvasGroup);
-            Tween.Alpha(menuStackCanvasGroup, 1f, optionsFadeDuration, Ease.OutQuad, useUnscaledTime: true);
+            Tween.Alpha(menuStackCanvasGroup, 1f, subPanelFadeDuration, Ease.OutQuad, useUnscaledTime: true);
         }
 
         if (optionsButton != null)
@@ -224,19 +371,80 @@ public class MainMenuManager : MonoBehaviour
         }
     }
 
+    public void RefreshSaveSlotCards()
+    {
+        ClearSlotCardListeners();
+        _displayedSaves.Clear();
+        _displayedSaves.AddRange(SaveSystem.GetAllSaves());
+
+        if (saveEmptyMessageText != null)
+            saveEmptyMessageText.gameObject.SetActive(_displayedSaves.Count == 0);
+
+        if (saveSlotCards == null) return;
+
+        for (int i = 0; i < saveSlotCards.Length; i++)
+        {
+            SaveSlotCardRefs card = saveSlotCards[i];
+            if (card == null || card.cardRoot == null) continue;
+
+            if (i < _displayedSaves.Count)
+            {
+                SaveSystem.SaveData data = _displayedSaves[i];
+                int capturedSlotId = data.slotId;
+
+                card.cardRoot.SetActive(true);
+
+                if (card.slotTitleText != null)
+                    card.slotTitleText.text = string.IsNullOrWhiteSpace(data.slotName) ? $"SLOT {data.slotId:00}" : data.slotName.ToUpperInvariant();
+
+                if (card.timestampText != null)
+                    card.timestampText.text = data.GetFormattedTimestamp();
+
+                if (card.progressText != null)
+                {
+                    string allyTag = data.ravenUnlocked ? "RAVEN UNLOCKED" : "CAMI SOLO";
+                    card.progressText.text = $"{data.progressLabel}   •   HP {Mathf.CeilToInt(data.playerHealth)}   •   {allyTag}";
+                }
+
+                if (card.accentStrip != null)
+                    card.accentStrip.color = data.ravenUnlocked ? RavenPinkAccent : CamiCyanAccent;
+
+                if (card.loadButton != null)
+                    card.loadButton.onClick.AddListener(() => LoadSaveSlot(capturedSlotId));
+
+                if (card.deleteButton != null)
+                    card.deleteButton.onClick.AddListener(() => DeleteSaveSlot(capturedSlotId));
+            }
+            else
+            {
+                card.cardRoot.SetActive(false);
+            }
+        }
+    }
+
+    private void ClearSlotCardListeners()
+    {
+        if (saveSlotCards == null) return;
+        for (int i = 0; i < saveSlotCards.Length; i++)
+        {
+            if (saveSlotCards[i] == null) continue;
+            if (saveSlotCards[i].loadButton != null) saveSlotCards[i].loadButton.onClick.RemoveAllListeners();
+            if (saveSlotCards[i].deleteButton != null) saveSlotCards[i].deleteButton.onClick.RemoveAllListeners();
+        }
+    }
+
     private void ConfigureSaveDependentMenu()
     {
-        bool hasValidSave = SaveSystem.HasValidSave();
+        bool hasAnySave = SaveSystem.HasAnySave();
 
         if (continueButton != null)
         {
-            continueButton.gameObject.SetActive(hasValidSave);
-            continueButton.interactable = hasValidSave;
+            continueButton.gameObject.SetActive(hasAnySave);
+            continueButton.interactable = hasAnySave;
         }
 
-        // Build clean explicit vertical navigation across visible buttons
         var activeButtons = new List<UnityEngine.UI.Button>(4);
-        if (hasValidSave && continueButton != null) activeButtons.Add(continueButton);
+        if (hasAnySave && continueButton != null) activeButtons.Add(continueButton);
         if (newGameButton != null) activeButtons.Add(newGameButton);
         if (optionsButton != null) activeButtons.Add(optionsButton);
         if (quitButton != null) activeButtons.Add(quitButton);
@@ -252,7 +460,7 @@ public class MainMenuManager : MonoBehaviour
             activeButtons[i].navigation = nav;
         }
 
-        if (activeButtons.Count > 0)
+        if (activeButtons.Count > 0 && !_isSaveSelectorOpen && !_isOptionsOpen)
             SetSelectedUI(activeButtons[0].gameObject);
     }
 
@@ -305,6 +513,8 @@ public class MainMenuManager : MonoBehaviour
         _isTransitioning = true;
         if (menuStackCanvasGroup != null)
             menuStackCanvasGroup.interactable = false;
+        if (saveSelectorPanel != null)
+            saveSelectorPanel.interactable = false;
 
         if (_loadRoutine != null)
             StopCoroutine(_loadRoutine);
@@ -337,6 +547,15 @@ public class MainMenuManager : MonoBehaviour
 
         while (!loadOp.isDone)
             yield return null;
+    }
+
+    private static void HideSubPanelImmediate(CanvasGroup cg)
+    {
+        if (cg == null) return;
+        cg.alpha = 0f;
+        cg.interactable = false;
+        cg.blocksRaycasts = false;
+        cg.gameObject.SetActive(false);
     }
 
     private void SyncOptionsWidgets()
@@ -391,5 +610,7 @@ public class MainMenuManager : MonoBehaviour
         if (menuStackCanvasGroup != null) Tween.StopAll(menuStackCanvasGroup);
         if (fadeOverlay != null) Tween.StopAll(fadeOverlay);
         if (optionsPanel != null) Tween.StopAll(optionsPanel);
+        if (saveSelectorPanel != null) Tween.StopAll(saveSelectorPanel);
+        if (saveSelectorRect != null) Tween.StopAll(saveSelectorRect);
     }
 }

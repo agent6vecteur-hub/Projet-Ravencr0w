@@ -112,7 +112,7 @@ public class IdleGlitchController : MonoBehaviour
 
         _lastPosition = transform.position;
 
-        if (IsGlitching || _runtimeMaterials.Count == 0)
+        if (IsGlitching)
             return;
 
         _nextGlitchTimer -= Time.deltaTime;
@@ -123,12 +123,21 @@ public class IdleGlitchController : MonoBehaviour
     }
 
     /// <summary>
-    /// Triggers a single punchy PrimeTween glitch burst on all bound character materials.
+    /// Triggers a single punchy PrimeTween glitch burst on all bound character materials
+    /// plus a cyber-glitch holographic micro-ring & digital shard scatter.
     /// </summary>
     public void TriggerGlitchBurst()
     {
-        if (!isActiveAndEnabled || _runtimeMaterials.Count == 0)
+        if (!isActiveAndEnabled)
             return;
+
+        CombatSlashVfx.SpawnGlitchPulse(transform.position + Vector3.up * 0.95f, glitchColor, 0.34f);
+
+        if (_runtimeMaterials.Count == 0)
+        {
+            ResetIdleTimer();
+            return;
+        }
 
         CancelGlitchImmediate();
         ApplyGlitchColor();

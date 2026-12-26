@@ -173,6 +173,6 @@ public class SecondaryHairPhysics : MonoBehaviour
 
     private Vector3 GetHeadPivotWS()
     {
-        return _headBone.TransformPoint(headCrownOffset);
+        return _headBone.position + _headBone.rotation * headCrownOffset;
     }
 }
